@@ -4,7 +4,7 @@
 
 基于 **VoxCPM2**（OpenBMB，2B，tokenizer-free TTS）的本地语音合成桌面软件，PyQt6 图形界面，Windows 开箱即用。
 
-> **只想用、不想配环境？** 打包成便携版：`build.bat`（或从 GitHub Actions 下载构建产物），解压后双击
+> **只想用、不想配环境？** 打包成便携版：`pyinstaller voxcpm2studio.spec`（或从 GitHub Actions 下载构建产物），解压后双击
 > `VoxCPM2Studio.exe`，首次启动会提示下载约 4.6 GB 模型（可断点续传、可取消）。
 
 ![界面预览](docs/screenshots/result.png)
@@ -52,7 +52,7 @@
 
 ### 方式 A：便携版（解压即用）
 
-产物来源二选一：本地跑 `build.bat zip`，或从 GitHub Actions 的 `build-windows` 产物下载（保留 14 天）。
+产物来源二选一：本地跑 `pyinstaller voxcpm2studio.spec`，或从 GitHub Actions 的 `build-windows` 产物下载（保留 14 天）。
 说明：**没有提供 Releases 附件**——GitHub 限制单个 Release 资产 < 2 GiB，而带 CUDA 的便携包约 3 GB。
 
 1. 拿到 `VoxCPM2Studio-windows-x64.zip`（约 2.9 GB），**解压**到任意目录（建议路径不含空格、磁盘留 10 GB）。
@@ -63,7 +63,7 @@
    已经手动下过模型的，点「我有本地模型…」直接指向那个目录。
 4. 下载完自动加载模型（约 10 秒，含预热），状态点变绿即可合成。
 
-模型与输出都放在 exe 同级的 `models/`、`outputs/`、`config.json` 下，删掉软件目录即可完全卸载。
+模型与输出都放在 exe 同级的 `models/`、`outputs/`、`data/config.json` 下，删掉软件目录即可完全卸载。
 
 **打包方案说明**：PyInstaller `onedir`（文件夹版），不是 `onefile`。onefile 每次启动都要把 4.8 GB 解压到临时目录，启动几十秒还占双份磁盘；模型也不打进包（否则下载量变成 7.4 GB，且权重单独分发更合规）。包内不含模型，所以首次必须联网下载一次。
 
@@ -85,7 +85,7 @@ pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
 界面里会自动处理（首次启动的对话框，支持断点续传与取消）。想用命令行：
 
 ```bash
-python download_model.py
+start.bat download
 ```
 
 下载器只依赖标准库（走 ModelScope 文件 API + Range 断点续传），中断后重跑会接着下。
@@ -96,7 +96,7 @@ python download_model.py
 ## 运行
 
 ```bash
-python main.py
+start.bat
 ```
 
 启动后会自动加载模型（约 10–30 秒，含一次预热推理）。右上角状态点变绿即可开始合成。
@@ -143,13 +143,13 @@ python main.py
 
 ```
 main.py                     启动入口
-run.bat                     双击启动（Windows）
-download_model.py / .bat    从 ModelScope 下载模型（约 5GB）
+start.bat                   唯一入口：界面 / 下载 / CLI
+download_model.py           模型下载（也可 start.bat download）
 requirements.txt            Python 依赖
-config.json                 首次运行后生成：参数与上次状态
+data/config.json            首次运行后生成：参数与上次状态
 voxcpm_studio/
   __init__.py
-  config.py                 配置读写（dataclass + config.json）
+  config.py                 配置读写（dataclass + data/config.json）
   engine.py                 推理引擎封装（分段、流式、去噪、保存 wav）
   workers.py                后台线程（模型加载 / 合成），Qt 信号回传
   mainwindow.py             主窗口：左右分栏、设置对话框、播放器、历史记录
@@ -158,6 +158,8 @@ voxcpm_studio/
   theme.py                  主题 token + QSS 生成器（浅色 / 深色两套，同一套尺度）
   presets.py                声音描述标签库（按维度组织，可自由组合）
   api.py                    本地 HTTP API（标准库实现，与界面共用引擎；/api/* 规范层）
+  cli.py                    命令行 / agent 接口（python -m voxcpm_studio）
+  __main__.py               python -m 入口
   downloader.py             模型下载（ModelScope 文件 API + Range 断点续传）
   model_setup.py            首次启动的「下载 / 指定本地目录 / 稍后」对话框
   assets/icons/*.svg        线性图标（24×24，1.8px 描边，可着色）
@@ -173,18 +175,22 @@ tools/
   od_mcp_bridge.py          OpenDesign MCP 桥接（自动发现 daemon 端口）
   mcp_client.py             极简 MCP stdio 客户端，便于命令行调试 OpenDesign 工具
 voxcpm2studio.spec          PyInstaller 打包配置（onedir，不含模型）
-build.bat                   一键打包
-start-api.bat               只跑 API 不开界面（无头模式，供 Tree / 脚本调用）
 server/main.py              无头服务入口（自动加载模型 + 空闲卸载显存）
 manifest.json               模块清单（Tree 聚合用：端口 / 启动方式 / 显存需求）
 ops.json                    能力声明（/api/ops 与 /api/state 的唯一真源）
+data/                       运行时数据：配置（不纳入版本管理）
 tests/test_core.py          纯函数测试（切分 / 描述组合 / 配置往返 / API 参数校验）
+tests/test_cli.py           命令行契约测试（JSON 信封 / 退出码 / 批量跳过，不需要 GPU）
 tests/test_api_http.py      HTTP 层测试（真起服务：路由 / 错误形状 / 任务状态机 / Range 下载）
 .github/workflows/          CI：pytest + Windows 打包产物
 docs/ROADMAP.md             优化路线与验收标准
+docs/CLI.md                 命令行用法、JSON 字段与退出码
 docs/screenshots/           界面截图（README 预览图）
 models/VoxCPM2/             模型权重（不纳入版本管理）
 outputs/                    合成结果与自动保存的 wav（不纳入版本管理）
+samples/                    参考音频示例
+work/                       临时工作区 / 日志（不纳入版本管理）
+VERSION                     版本号
 ```
 
 ## 快捷键
@@ -204,24 +210,56 @@ python -m pytest tests -q        # 纯函数测试（33 项，0.2 秒，不需�
 python tools/e2e_test.py         # 真跑一遍：加载模型 → 设计合成 → 克隆合成
 python tools/screenshot.py out.png --mode design|clone|ultimate   # 不加载模型的纯界面截图
 python tools/screenshot.py out.png --mode clone --ref 参考音频.wav  # 顺便填好参考音频
-python tools/shot_result.py      # 真实合成一句再截图（生成 shot_result.png）
+python tools/shot_result.py      # 真实合成一句再截图（生成 docs/screenshots/shot_result.png）
 python tools/cancel_test.py      # 生成 → 中途取消 → 再生成，验证中断路径
 python tools/api_test.py         # 本地 API 全链路（含异步任务取消）
 python tools/mcp_test.py         # MCP 服务器全链路
 python tools/api_gui_test.py     # 界面里的 API 开关与端口释放
 
-build.bat                        # 打包成 dist\VoxCPM2Studio\VoxCPM2Studio.exe
+pyinstaller voxcpm2studio.spec   # 打包成 dist\VoxCPM2Studio\VoxCPM2Studio.exe
 ```
 
 `VOXCPM_NO_AUTOLOAD=1` 可跳过启动时自动加载模型（截图脚本内部已设置）。
 `docs/screenshots/` 里的四张图由上面两个脚本直接生成，改界面后重跑一次即可。
+
+## 命令行（CLI / 无头）
+
+不启动界面、不占端口，一条命令合成一个文件。给脚本和 agent 用，stdout 只有结果：
+
+```bash
+start.bat tts "你好，欢迎使用。" -o hi.wav
+start.bat tts --ref 参考.wav --mode clone 文本.txt --json
+Get-Content lines.txt | start.bat batch --script - --json
+start.bat doctor --json
+```
+
+- `--json` 失败也是 JSON：`{"ok":false,"error":{"code","message","hint"}}`；
+- `batch` 整批只加载一次模型，`--skip-existing` 可断点续跑；
+- 省略子命令默认 `tts`，也可以直接 `start.bat "你好" -o hi.wav`。
+
+参数、字段与退出码见 [docs/CLI.md](docs/CLI.md)，agent 调用约定见 [AGENTS.md](AGENTS.md)。
+
+### 给 AI agent 用（推荐 CLI）
+
+把整个目录交给 agent 后，约定只通过 `start.bat` 调用，不依赖 HTTP 服务：
+
+```bash
+start.bat doctor --json
+start.bat tts "你好，欢迎使用。" -o outputs/hello.wav --json
+start.bat tts --ref 参考.wav --mode clone 文本.txt -o outputs/clone.wav --json
+start.bat batch --script lines.txt -o outputs/demo --json
+```
+
+成功退出码为 `0`；失败时 `--json` 仍输出 `{"ok":false,"error":{...}}`。
+首次使用先跑 `start.bat download`（约 4.6 GB，支持断点续传）。
 
 ## 本地 API（给程序和 AI 调用）
 
 设置 → 勾选「启用本地 API」并选端口（默认 **7810**），保存后立即生效；只监听 `127.0.0.1`，
 `GET /help` 就是接口清单。生成任务串行执行，界面正在生成时 API 返回 `409 busy`。
 
-只想跑 API、不要界面：双击 `start-api.bat`（或 `python server\main.py`），模型第一次提交任务时自动加载，
+整合包不再提供单独的 API 启动脚本；日常自动化优先用上面的 CLI。若确实需要常驻 HTTP 服务，
+可直接运行 `python server\main.py`（界面里的「本地 API」开关默认关闭），模型第一次提交任务时自动加载，
 空闲 5 分钟自动释放显存（`VOXCPM_IDLE_UNLOAD_SEC` 可调，0 = 不释放）。
 
 ```bash
@@ -269,12 +307,12 @@ curl -s -X POST http://127.0.0.1:7810/synthesize   -H "Content-Type: application
 
 - `reference_audio` 支持本地绝对路径或 `data:audio/wav;base64,...`；
 - `stream: true` 换流式生成：取消延迟从"一个分段"降到约 0.3s，但官方会关闭异常重试；
-- 若在 `config.json` 里填了 `api_token`，所有请求需带 `X-API-Key: <token>`。
+- 若在 `data/config.json` 里填了 `api_token`，所有请求需带 `X-API-Key: <token>`。
 
-### 给 AI agent 用（MCP）
+### 可选：给 AI agent 用（MCP）
 
 `tools/tts_mcp_server.py` 把上面的 API 包装成 5 个 MCP 工具（`tts_health` / `tts_presets` /
-`tts_params` / `tts_synthesize` / `tts_cancel`），只依赖标准库：
+`tts_params` / `tts_synthesize` / `tts_cancel`），只依赖标准库。使用前需先在界面里开启本地 API：
 
 ```json
 {
@@ -343,7 +381,7 @@ PyTorch 的 JIT 编译器，把逐算子执行合成融合 kernel，官方默认
 「设置 → 界面外观」选「浅色 · 暖白工作台」或「深色 · 影院黑」，保存后重启生效（主题影响图标着色与波形配色，启动时绑定）。
 
 **配置在哪**
-项目根目录 `config.json`，删除即恢复默认。
+`data/config.json`，删除即恢复默认。
 
 ## 后续计划
 

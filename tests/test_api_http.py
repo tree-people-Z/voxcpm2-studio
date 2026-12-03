@@ -175,7 +175,7 @@ def test_outputs_support_range_requests(api):
 
 def test_outputs_reject_path_traversal(api):
     _, port = api
-    status, body, _ = call(port, "GET", "/api/outputs/..%2F..%2Fconfig.json")
+    status, body, _ = call(port, "GET", "/api/outputs/..%2F..%2Fdata%2Fconfig.json")
     assert status == 404
     assert body["error"]["code"] == "missing_output"
 

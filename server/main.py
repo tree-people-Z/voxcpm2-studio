@@ -1,6 +1,6 @@
 """VoxCPM2 独立服务入口：不启动 PyQt，只跑本地 HTTP API（无界面）。
 
-双击 start-api.bat 就是它。被 Tree 聚合时也是同一个进程，只是端口由 Tree 分配。
+无头服务仅供脚本 / 聚合器直接调用；整合包的入口是 start.bat。
 入口都不是给人看的：浏览器打开只能拿到 JSON（列表在 GET /help）。
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ IDLE_UNLOAD_SEC = int(os.environ.get("VOXCPM_IDLE_UNLOAD_SEC") or 300)
 def idle_unload_loop(engine, server) -> None:
     """空闲超过阈值就卸载模型，把显存让给别的程序。
 
-    不依赖 Tree —— 单独用 start-api.bat 跑也会生效。
+    不依赖 Tree —— 单独跑 server\\main.py 也会生效。
     """
     if IDLE_UNLOAD_SEC <= 0:
         return
@@ -110,7 +110,7 @@ def main() -> int:
         if not model_dir.exists():
             raise RuntimeError(
                 f"模型目录不存在：{model_dir}\n"
-                f"  先跑 download_model.bat，或在界面里下载模型后再用 API。"
+                f"  先跑 start.bat download，或在界面里下载模型后再用 API。"
             )
         print(f"[model] 加载 {model_dir} …", flush=True)
         engine.load(str(model_dir), device=getattr(cfg, "device", "auto"),

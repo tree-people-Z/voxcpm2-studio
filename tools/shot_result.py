@@ -29,8 +29,10 @@ def tick():
             state["phase"] = "shot"
             QTimer.singleShot(600, shoot)
 def shoot():
-    win.grab().save(str(ROOT / "shot_result.png"))
-    print("saved shot_result.png", flush=True)
+    out = ROOT / "docs" / "screenshots" / "shot_result.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    win.grab().save(str(out))
+    print(f"saved {out}", flush=True)
     win.close(); app.quit()
 t = QTimer(); t.timeout.connect(tick); t.start(400)
 app.exec()

@@ -829,7 +829,7 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             self.log(
                 f"本地 API 启动失败（端口 {port}）：{exc}\n"
-                f"  端口已被占用 —— 大概率是 start-api.bat 起的无界面服务还在跑。\n"
+                f"  端口已被占用 —— 另一个 VoxCPM2 实例（界面或 server\\main.py）还在跑。\n"
                 f"  两者同时使用会各加载一份模型（约 7.9 GB × 2），请先关掉其中一个。"
             )
             return

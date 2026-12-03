@@ -1,4 +1,4 @@
-"""应用配置：读写 config.json，保存模型路径、生成参数等。"""
+"""应用配置：读写 data/config.json，保存模型路径、生成参数等。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ if getattr(sys, "frozen", False):
     APP_ROOT = Path(sys.executable).resolve().parent
 else:
     APP_ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = APP_ROOT / "config.json"
+CONFIG_PATH = APP_ROOT / "data" / "config.json"
+# 旧版本把 config.json 放在根目录，首次启动时自动迁到 data/
+LEGACY_CONFIG_PATH = APP_ROOT / "config.json"
 DEFAULT_MODEL_DIR = APP_ROOT / "models" / "VoxCPM2"
 DEFAULT_OUTPUT_DIR = APP_ROOT / "outputs"
 
@@ -54,6 +56,8 @@ class AppConfig:
     @classmethod
     def load(cls, path: Path | None = None) -> "AppConfig":
         path = Path(path or CONFIG_PATH)
+        if path == CONFIG_PATH and not path.exists() and LEGACY_CONFIG_PATH.exists():
+            path = LEGACY_CONFIG_PATH
         cfg = cls()
         if path.exists():
             try:

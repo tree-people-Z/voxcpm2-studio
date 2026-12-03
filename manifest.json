@@ -4,17 +4,14 @@
   "id": "tts-voxcpm2",
   "name": "VoxCPM2 语音合成",
   "version": "1.0.0",
-  "description": "本地中文 TTS：语音设计 / 声音克隆 / 极限克隆。界面是 PyQt 桌面程序；对外提供 /api/*，可被 Tree 或脚本调用。",
+  "description": "本地中文 TTS：语音设计 / 声音克隆 / 极限克隆。整合包入口是 start.bat（界面 / 下载 / CLI）；界面内可选开启 /api/*。",
   "platform": [
     "win-x64"
   ],
   "min_hub_version": "0.1.0",
   "port": 7810,
   "launch": [
-    "{python}",
-    "-X",
-    "utf8",
-    "server/main.py"
+    "start.bat"
   ],
   "startup_timeout_sec": 120,
   "requirements": {

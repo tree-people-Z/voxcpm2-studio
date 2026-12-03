@@ -8,7 +8,7 @@ __pycache__/
 models/
 outputs/
 samples/
-config.json
+data/
 work/
 *.log
 .tmp/
